@@ -15,6 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="..\ContentDiscovery.cs" Link="Core\ContentDiscovery.cs" />
     <Compile Include="..\Converter.cs" Link="Core\Converter.cs" />
     <Compile Include="..\Extractor.cs" Link="Core\Extractor.cs" />
     <Compile Include="..\FirmwarePatcher.cs" Link="Core\FirmwarePatcher.cs" />
