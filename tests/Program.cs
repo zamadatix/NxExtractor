@@ -2,7 +2,7 @@ using LibHac.Ncm;
 using LibHac.Tools.Ncm;
 using NxExtractor;
 
-// dotnet run --project tests. Synthetic CNMT records only, no keys or game data.
+// dotnet run --project tests. Synthetic records and placeholders only.
 const ulong game = 0x0100000000010000;
 const ulong other = 0x0100000000020000;
 static Cnmt Title(ContentMetaType type, ulong id, uint version = 0, ulong parent = game)
@@ -115,5 +115,63 @@ try
     release.Set();
     await pending;
     Check(!busy && update == "" && dlc.SequenceEqual([pack]), "discard a result already in flight");
+
+    var keys = dir.CreateSubdirectory("key files");
+    string Write(string name, string contents)
+    {
+        var path = Path.Combine(keys.FullName, name);
+        File.WriteAllText(path, contents);
+        return path;
+    }
+    string zeros = new('0', 32);
+    string prodRow = $"master_key_00 = {zeros}";
+    string titleRow = $"{zeros} = {zeros}";
+    var prod = Write("console.KEY", $"# placeholder\n\n{prodRow}\n");
+    string FindTitle() => KeyDiscovery.Find(prod, true, default);
+    Write("title.keys", "invalid");
+    Write("empty.keys", "# just a comment");
+    Write("short.key", $"{zeros} = 01");
+    Write("other.keys", $"{zeros} = {new string('z', 32)}");
+    Write("mixed.key", $"{titleRow}\n{prodRow}");
+    Write("ignore.txt", titleRow);
+    keys.CreateSubdirectory("nested");
+    Write("nested/title.keys", titleRow);
+    Check(FindTitle() == null, "ignore invalid files, mixed formats, other extensions and nested folders");
+    Check(KeyDiscovery.Find(prod, false, default) == null, "never select the same file for both fields");
+    var title = Write("renamed.Keys", titleRow);
+    Check(FindTitle() == title, "find a renamed title file despite a malformed title.keys");
+    Write("prod.keys", "header_key = 00");
+    Write("unrelated.key", $"unrelated = {zeros}");
+    Check(KeyDiscovery.Find(title, false, default) == prod, "recognize production fields and sizes in a .key file");
+    Write("duplicate.key", titleRow);
+    Check(FindTitle() == null, "leave ambiguous matches empty");
+    var singular = Write("Title.key", titleRow);
+    Check(FindTitle() == singular, "prefer the conventional .key name");
+    var standard = Write("title.keys", titleRow);
+    Check(FindTitle() == standard, "prefer the conventional .keys name");
+    Check(KeyDiscovery.Find(Path.Combine(keys.FullName, "missing.key"), true, default) == null,
+        "ignore a missing selected file");
+
+    var lookup = new KeyDiscovery();
+    string field = "";
+    Task Select(bool enabled = true) => lookup.FillAsync(enabled, prod, true, () => field, path => field = path);
+    await Select(false);
+    Check(field == "", "disabled key discovery");
+    field = "manual.keys";
+    await Select();
+    Check(field == "manual.keys", "preserve a filled path even if it is missing");
+    field = "";
+    pending = Select();
+    field = "typed.key";
+    await pending;
+    Check(field == "typed.key", "preserve edits made during a lookup");
+    field = "";
+    pending = Select();
+    lookup.Cancel();
+    await pending;
+    Check(field == "", "cancel a pending key lookup");
+    field = "  ";
+    await Select();
+    Check(field == standard, "fill a blank key field");
 }
 finally { dir.Delete(true); }

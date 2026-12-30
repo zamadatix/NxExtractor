@@ -36,7 +36,8 @@ public static class L
         ["cancel"] = new[] { "Cancel", "Cancelar", "Annuler", "キャンセル", "Abbrechen" },
         ["keys"] = new[] { "Keys", "Claves", "Clés", "キー", "Schlüssel" },
         ["titleKeysOpt"] = new[] { "title.keys (optional)", "title.keys (opcional)", "title.keys (facultatif)", "title.keys (任意)", "title.keys (optional)" },
-        ["filterKeys"] = new[] { "Keys (*.keys)|*.keys|All files (*.*)|*.*", "Keys (*.keys)|*.keys|Todos (*.*)|*.*", "Clés (*.keys)|*.keys|Tous les fichiers (*.*)|*.*", "キー (*.keys)|*.keys|すべてのファイル (*.*)|*.*", "Schlüssel (*.keys)|*.keys|Alle Dateien (*.*)|*.*" },
+        ["autoDetectKeys"] = new[] { "Automatically detect other keys", "Detectar otras claves automáticamente", "Détecter automatiquement les autres clés", "他のキーを自動検出", "Weitere Schlüssel automatisch erkennen" },
+        ["filterKeys"] = new[] { "Keys (*.keys, *.key)|*.keys;*.key|All files (*.*)|*.*", "Claves (*.keys, *.key)|*.keys;*.key|Todos (*.*)|*.*", "Clés (*.keys, *.key)|*.keys;*.key|Tous les fichiers (*.*)|*.*", "キー (*.keys, *.key)|*.keys;*.key|すべてのファイル (*.*)|*.*", "Schlüssel (*.keys, *.key)|*.keys;*.key|Alle Dateien (*.*)|*.*" },
         ["filterRoms"] = new[]
         {
             "Switch ROMs (*.nsp;*.nsz;*.xci;*.xcz;*.nup;*.nx)|*.nsp;*.nsz;*.xci;*.xcz;*.nup;*.nx|All files (*.*)|*.*",

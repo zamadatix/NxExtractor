@@ -23,6 +23,7 @@
     <Compile Include="..\Converter.cs" Link="Core\Converter.cs" />
     <Compile Include="..\Extractor.cs" Link="Core\Extractor.cs" />
     <Compile Include="..\FirmwarePatcher.cs" Link="Core\FirmwarePatcher.cs" />
+    <Compile Include="..\KeyDiscovery.cs" Link="Core\KeyDiscovery.cs" />
     <Compile Include="..\Lang.cs" Link="Core\Lang.cs" />
     <Compile Include="..\Ncz.cs" Link="Core\Ncz.cs" />
     <Compile Include="..\Nup.cs" Link="Core\Nup.cs" />

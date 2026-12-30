@@ -17,6 +17,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<string> _conv = new();
     private readonly ObservableCollection<string> _fw = new();
     private readonly DiscoverySession _discovery;
+    private readonly KeyDiscovery _keyDiscovery = new();
     private bool _extracting;
 
     private static readonly string SettingsPath = Path.Combine(
@@ -41,8 +42,8 @@ public partial class MainWindow : Window
         FwList.SelectionMode = SelectionMode.Multiple;
         _discovery = new DiscoverySession(_dlc, () => UpdateBox.Text, path => UpdateBox.Text = path, ShowSearching);
 
-        EnableFileDrop(ProdBox, path => ProdBox.Text = path);
-        EnableFileDrop(TitleBox, path => TitleBox.Text = path);
+        EnableFileDrop(ProdBox, path => SelectFile(ProdBox, path));
+        EnableFileDrop(TitleBox, path => SelectFile(TitleBox, path));
         EnableFileDrop(BaseBox, path => BaseBox.Text = path);
         EnableFileDrop(UpdateBox, path => UpdateBox.Text = path);
         EnableFileDrop(DlcList, _discovery.AddManualDlc);
@@ -51,11 +52,28 @@ public partial class MainWindow : Window
 
         LoadSettings();
         ApplyLanguage();
+        // TextChanging es síncrono: no reacciona a las rutas restauradas por LoadSettings.
+        ProdBox.TextChanging += (_, _) => DetectOtherKeys(ProdBox);
+        TitleBox.TextChanging += (_, _) => DetectOtherKeys(TitleBox);
+        AutoDetectKeysCheck.IsCheckedChanged += (_, _) => _keyDiscovery.Cancel();
         BaseBox.TextChanged += RefreshDiscovery;
         ProdBox.TextChanged += RefreshDiscovery;
         TitleBox.TextChanged += RefreshDiscovery;
         AutoDetectCheck.IsCheckedChanged += RefreshDiscovery;
-        Closing += (_, _) => { _discovery.Cancel(); SaveSettings(); };
+        Closing += (_, _) => { _keyDiscovery.Cancel(); _discovery.Cancel(); SaveSettings(); };
+    }
+
+    private async void DetectOtherKeys(TextBox selected)
+    {
+        var other = selected == ProdBox ? TitleBox : ProdBox;
+        await _keyDiscovery.FillAsync(AutoDetectKeysCheck.IsChecked == true, selected.Text, other == TitleBox,
+            () => other.Text, path => other.Text = path);
+    }
+
+    private void SelectFile(TextBox target, string path)
+    {
+        if (target.Text == path && (target == ProdBox || target == TitleBox)) DetectOtherKeys(target);
+        else target.Text = path;
     }
 
     private async void RefreshDiscovery(object sender, EventArgs e) =>
@@ -72,6 +90,7 @@ public partial class MainWindow : Window
     {
         LangButton.Content = OperatingSystem.IsLinux() ? L.CurrentName : "🌐 " + L.CurrentName;
         KeysHeader.Text = L.T("keys");
+        AutoDetectKeysCheck.Content = L.T("autoDetectKeys");
         ProdLabel.Text = "prod.keys";
         TitleLabel.Text = L.T("titleKeysOpt");
         ExtractTab.Header = L.T("tabExtract");
@@ -343,7 +362,7 @@ public partial class MainWindow : Window
             FileTypeFilter = new[] { keys ? KeysType() : RomType(), FilePickerFileTypes.All }
         });
         var path = files.Count > 0 ? files[0].TryGetLocalPath() : null;
-        if (path != null) target.Text = path;
+        if (path != null) SelectFile(target, path);
     }
 
     private async Task PickFiles(Action<string> add)
@@ -390,7 +409,7 @@ public partial class MainWindow : Window
         foreach (var i in list.SelectedItems.Cast<string>().ToList()) items.Remove(i);
     }
 
-    private static FilePickerFileType KeysType() => new("Keys") { Patterns = new[] { "*.keys" } };
+    private static FilePickerFileType KeysType() => new("Keys") { Patterns = new[] { "*.keys", "*.key" } };
 
     private static FilePickerFileType RomType() => new("Switch")
     {
@@ -527,6 +546,7 @@ public partial class MainWindow : Window
     private sealed class Settings
     {
         public bool AutoDetect { get; set; } = true;
+        public bool AutoDetectKeys { get; set; } = true;
         public string Prod { get; set; } = "";
         public string Title { get; set; } = "";
         public string Out { get; set; } = "";
@@ -552,13 +572,14 @@ public partial class MainWindow : Window
     {
         var s = ReadSettings();
         AutoDetectCheck.IsChecked = s.AutoDetect;
+        AutoDetectKeysCheck.IsChecked = s.AutoDetectKeys;
         ProdBox.Text = s.Prod;
         TitleBox.Text = s.Title;
         OutBox.Text = s.Out;
         ConvOutBox.Text = s.ConvOut;
         FwOutBox.Text = s.FwOut;
 
-        if (string.IsNullOrEmpty(ProdBox.Text))
+        if (string.IsNullOrEmpty(ProdBox.Text) && string.IsNullOrEmpty(TitleBox.Text))
         {
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string exeDir = AppContext.BaseDirectory;
@@ -596,6 +617,7 @@ public partial class MainWindow : Window
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new Settings
             {
                 AutoDetect = AutoDetectCheck.IsChecked == true,
+                AutoDetectKeys = AutoDetectKeysCheck.IsChecked == true,
                 Prod = ProdBox.Text ?? "",
                 Title = TitleBox.Text ?? "",
                 Out = OutBox.Text ?? "",

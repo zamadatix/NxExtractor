@@ -8,6 +8,8 @@ public sealed class MainForm : Form
     private readonly TextBox _prod = new(), _title = new(), _base = new(), _update = new(), _out = new();
     private readonly ListBox _dlc = new() { SelectionMode = SelectionMode.MultiExtended, IntegralHeight = false };
     private readonly CheckBox _autoDetect = new() { AutoSize = true };
+    private readonly CheckBox _autoDetectKeys = new() { AutoSize = true };
+    private readonly KeyDiscovery _keyDiscovery = new();
     private readonly DiscoverySession _discovery;
     private bool _extracting;
     private readonly CheckBox _cExe = new() { Text = "ExeFS", Checked = true, AutoSize = true };
@@ -54,7 +56,8 @@ public sealed class MainForm : Form
         outer.Controls.Add(Group("keys", new[]
         {
             Row("prod.keys", _prod, BrowseFile(_prod, "filterKeys")),
-            Row("titleKeysOpt", _title, BrowseFile(_title, "filterKeys"))
+            Row("titleKeysOpt", _title, BrowseFile(_title, "filterKeys")),
+            Loc(_autoDetectKeys, "autoDetectKeys")
         }));
         var tabs = new TabControl { Dock = DockStyle.Fill };
         outer.Controls.Add(tabs);
@@ -123,11 +126,28 @@ public sealed class MainForm : Form
         _go.Click += async (_, _) => await RunAsync();
         LoadSettings();
         ApplyLanguage();
+        _prod.TextChanged += (_, _) => DetectOtherKeys(_prod);
+        _title.TextChanged += (_, _) => DetectOtherKeys(_title);
+        _autoDetectKeys.CheckedChanged += (_, _) => _keyDiscovery.Cancel();
         _base.TextChanged += RefreshDiscovery;
         _prod.TextChanged += RefreshDiscovery;
         _title.TextChanged += RefreshDiscovery;
         _autoDetect.CheckedChanged += RefreshDiscovery;
-        FormClosing += (_, _) => { _discovery.Cancel(); SaveSettings(); };
+        FormClosing += (_, _) => { _keyDiscovery.Cancel(); _discovery.Cancel(); SaveSettings(); };
+    }
+
+    private async void DetectOtherKeys(TextBox selected)
+    {
+        var other = selected == _prod ? _title : _prod;
+        await _keyDiscovery.FillAsync(_autoDetectKeys.Checked, selected.Text, other == _title,
+            () => other.Text, path => other.Text = path);
+    }
+
+    private void SelectFile(TextBox target, string path)
+    {
+        // Volver a elegir el mismo archivo no genera TextChanged.
+        if (target.Text == path && (target == _prod || target == _title)) DetectOtherKeys(target);
+        else target.Text = path;
     }
 
     private async void RefreshDiscovery(object sender, EventArgs e) =>
@@ -480,7 +500,7 @@ public sealed class MainForm : Form
         b.Click += (_, _) =>
         {
             using var d = new OpenFileDialog { Filter = L.T(filterKey) };
-            if (d.ShowDialog(this) == DialogResult.OK) target.Text = d.FileName;
+            if (d.ShowDialog(this) == DialogResult.OK) SelectFile(target, d.FileName);
         };
         return b;
     }
@@ -503,11 +523,11 @@ public sealed class MainForm : Form
         return b;
     }
 
-    private static void EnableDrop(TextBox tb)
+    private void EnableDrop(TextBox tb)
     {
         tb.AllowDrop = true;
         tb.DragEnter += (_, e) => e.Effect = e.Data!.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-        tb.DragDrop += (_, e) => tb.Text = ((string[])e.Data!.GetData(DataFormats.FileDrop)!)[0];
+        tb.DragDrop += (_, e) => SelectFile(tb, ((string[])e.Data!.GetData(DataFormats.FileDrop)!)[0]);
     }
 
     private void Log(string msg)
@@ -572,6 +592,7 @@ public sealed class MainForm : Form
     private sealed class Settings
     {
         public bool AutoDetect { get; set; } = true;
+        public bool AutoDetectKeys { get; set; } = true;
         public string Prod { get; set; } = "";
         public string Title { get; set; } = "";
         public string Out { get; set; } = "";
@@ -597,10 +618,11 @@ public sealed class MainForm : Form
     {
         var s = ReadSettings();
         _autoDetect.Checked = s.AutoDetect;
+        _autoDetectKeys.Checked = s.AutoDetectKeys;
         _prod.Text = s.Prod; _title.Text = s.Title; _out.Text = s.Out; _convOut.Text = s.ConvOut; _fwOut.Text = s.FwOut;
 
         // Si no hay nada guardado, buscar las claves en las rutas habituales.
-        if (_prod.Text == "")
+        if (_prod.Text == "" && _title.Text == "")
         {
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             string exeDir = AppContext.BaseDirectory;
@@ -625,7 +647,10 @@ public sealed class MainForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new Settings
-            { Prod = _prod.Text, Title = _title.Text, Out = _out.Text, ConvOut = _convOut.Text, FwOut = _fwOut.Text, Lang = L.Current, AutoDetect = _autoDetect.Checked }));
+            {
+                Prod = _prod.Text, Title = _title.Text, Out = _out.Text, ConvOut = _convOut.Text, FwOut = _fwOut.Text,
+                Lang = L.Current, AutoDetect = _autoDetect.Checked, AutoDetectKeys = _autoDetectKeys.Checked
+            }));
         }
         catch { }
     }

@@ -9,7 +9,10 @@
 
     <Border Classes="group" DockPanel.Dock="Top" Margin="0,0,0,8">
       <StackPanel Spacing="6">
-        <TextBlock Name="KeysHeader" Classes="caption" />
+        <Grid ColumnDefinitions="Auto,*">
+          <TextBlock Name="KeysHeader" FontWeight="SemiBold" VerticalAlignment="Center" />
+          <CheckBox Name="AutoDetectKeysCheck" Grid.Column="1" HorizontalAlignment="Right" />
+        </Grid>
         <Grid ColumnDefinitions="170,*,Auto">
           <TextBlock Name="ProdLabel" VerticalAlignment="Center" />
           <TextBox Name="ProdBox" Grid.Column="1" Margin="6,0" />

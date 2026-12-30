@@ -5,6 +5,7 @@ dist/
 .vs/
 
 # Never commit keys or game files
+*.key
 *.keys
 *.nsp
 *.nsz

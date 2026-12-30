@@ -51,6 +51,12 @@ A desktop tool for Windows, Linux and macOS to extract and convert Nintendo Swit
 3. **Extract** tab: choose the base game, update and DLC, pick what to extract and click *Extract*.
 4. **Convert** tab: add files, choose *to NSP* or *to NSZ* and click *Convert*.
 
+### Automatic key file detection
+
+With **Automatically detect other keys** enabled, browse, drop or paste either key file. If the other field is empty, NX Extractor checks `.keys` and `.key` files in the same folder for the expected format. It prefers `prod.keys` or `title.keys`, then the corresponding `.key` filename. A renamed file is selected only if it is the sole match. Missing or ambiguous matches leave the field blank without a prompt.
+
+The checkbox is on by default. NX Extractor remembers this setting separately from update and DLC detection.
+
 ### Automatic update and DLC detection
 
 With your keys selected, browse, drop or paste a base game path. NX Extractor looks in the same folder for NSP, NSZ, XCI and XCZ files. It matches the application ID in the package metadata and selects the newest update and the latest version of each DLC. Filenames can be arbitrary.
