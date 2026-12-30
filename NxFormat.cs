@@ -37,7 +37,8 @@ public static class NxFormat
         lock (Gate)
         {
             if (_handle != IntPtr.Zero) return;
-            string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            string dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
                 "NxExtractor", "native", BundledVersion);
             Directory.CreateDirectory(dir);
 

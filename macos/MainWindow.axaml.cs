@@ -18,7 +18,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<string> _fw = new();
 
     private static readonly string SettingsPath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "NxExtractor", "settings.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "NxExtractor", "settings.json");
 
     public MainWindow()
     {
@@ -52,7 +53,7 @@ public partial class MainWindow : Window
 
     private void ApplyLanguage()
     {
-        LangButton.Content = "🌐 " + L.CurrentName;
+        LangButton.Content = OperatingSystem.IsLinux() ? L.CurrentName : "🌐 " + L.CurrentName;
         KeysHeader.Text = L.T("keys");
         ProdLabel.Text = "prod.keys";
         TitleLabel.Text = L.T("titleKeysOpt");
