@@ -9,6 +9,7 @@ using LibHac.Tools.Es;
 using LibHac.Tools.Fs;
 using LibHac.Tools.FsSystem;
 using LibHac.Tools.FsSystem.NcaUtils;
+using LibHac.Tools.Ncm;
 using LibHac.Spl;
 using Path = System.IO.Path;
 
@@ -79,7 +80,8 @@ public sealed class Extractor : IDisposable
         // se distinguen porque su RomFS es un parche BKTR.
         var programs = _ncas.Where(n => n.Type == NcaContentType.Program).ToList();
         var basePrograms = programs.Where(n => !IsPatch(n.Nca)).ToList();
-        var patchPrograms = programs.Where(n => IsPatch(n.Nca)).ToList();
+        // Un update seleccionado tiene prioridad sobre el que venga dentro del juego base.
+        var patchPrograms = programs.Where(n => IsPatch(n.Nca)).OrderByDescending(n => n.Kind == SourceKind.Update).ToList();
 
         foreach (var bp in basePrograms)
             ExtractProgram(bp, patchPrograms.FirstOrDefault(p => p.TitleId == bp.TitleId));
@@ -205,27 +207,58 @@ public sealed class Extractor : IDisposable
 
     // ---------- Carga de contenedores ----------
 
-    private void Load(string path, SourceKind kind)
+    private IFileSystem OpenPackage(string path, IStorage storage)
     {
-        _log(L.F("logOpening", L.T("kind" + kind), Path.GetFileName(path)));
-        var storage = new LocalStorage(path, FileAccess.Read);
-        _keepAlive.Add(storage);
-
-        IFileSystem fs;
         string ext = Path.GetExtension(path).ToLowerInvariant();
         if (ext is ".xci" or ".xcz")
         {
             var xci = new Xci(_keys, storage);
             if (!xci.HasPartition(XciPartitionType.Secure))
                 throw new InvalidDataException(L.T("noSecure"));
-            fs = xci.OpenPartition(XciPartitionType.Secure);
+            return xci.OpenPartition(XciPartitionType.Secure);
         }
-        else
+        var pfs = new PartitionFileSystem();
+        pfs.Initialize(storage).ThrowIfFailure();
+        return pfs;
+    }
+
+    // Leer sólo los metadatos. No descomprimir los NCZ ni retener archivos entre juegos.
+    internal List<Cnmt> ReadMetadata(string path, CancellationToken token)
+    {
+        using var storage = new LocalStorage(path, FileAccess.Read);
+        using var package = OpenPackage(path, storage);
+        var titles = new List<Cnmt>();
+        var archives = package.EnumerateEntries("/", "*")
+            .Where(e => e.Name.EndsWith(".nca", StringComparison.OrdinalIgnoreCase)).ToList();
+        // Algunos contenedores usan sólo el ID y .nca, sin el sufijo .cnmt.nca.
+        var named = archives.Where(e => e.Name.EndsWith(".cnmt.nca", StringComparison.OrdinalIgnoreCase)).ToList();
+        foreach (var entry in named.Count > 0 ? named : archives)
         {
-            var pfs = new PartitionFileSystem();
-            pfs.Initialize(storage).ThrowIfFailure();
-            fs = pfs;
+            token.ThrowIfCancellationRequested();
+            using var file = new UniqueRef<IFile>();
+            package.OpenFile(ref file.Ref, entry.FullPath.ToU8Span(), OpenMode.Read).ThrowIfFailure();
+            var meta = new Nca(_keys, file.Get.AsStorage());
+            if (meta.Header.ContentType != NcaContentType.Meta) continue;
+            using var fs = meta.OpenFileSystem(NcaSectionType.Data, IntegrityCheckLevel.ErrorOnInvalid);
+            foreach (var item in fs.EnumerateEntries("/", "*"))
+            {
+                token.ThrowIfCancellationRequested();
+                if (!item.Name.EndsWith(".cnmt", StringComparison.OrdinalIgnoreCase)) continue;
+                using var manifest = new UniqueRef<IFile>();
+                fs.OpenFile(ref manifest.Ref, item.FullPath.ToU8Span(), OpenMode.Read).ThrowIfFailure();
+                using var stream = manifest.Get.AsStream();
+                titles.Add(new Cnmt(stream));
+            }
         }
+        return titles;
+    }
+
+    private void Load(string path, SourceKind kind)
+    {
+        _log(L.F("logOpening", L.T("kind" + kind), Path.GetFileName(path)));
+        var storage = new LocalStorage(path, FileAccess.Read);
+        _keepAlive.Add(storage);
+        var fs = OpenPackage(path, storage);
         _keepAlive.Add(fs);
 
         var entries = fs.EnumerateEntries("/", "*").Where(e => e.Type == DirectoryEntryType.File).ToList();

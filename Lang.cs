@@ -49,6 +49,8 @@ public static class L
         ["tabConvert"] = new[] { "Convert", "Convertir", "Convertir", "変換", "Konvertieren" },
         ["game"] = new[] { "Game", "Juego", "Jeu", "ゲーム", "Spiel" },
         ["baseGame"] = new[] { "Base game", "Juego base", "Jeu de base", "ベースゲーム", "Basisspiel" },
+        ["autoDetect"] = new[] { "Automatically detect updates and DLC", "Detectar actualizaciones y DLC automáticamente", "Détecter automatiquement les mises à jour et les DLC", "更新データとDLCを自動検出", "Updates und DLC automatisch erkennen" },
+        ["searching"] = new[] { "Searching…", "Buscando…", "Recherche…", "検索中…", "Suche…" },
         ["update"] = new[] { "Update", "Update", "Mise à jour", "アップデート", "Update" },
         ["dlc"] = new[] { "DLC", "DLC", "DLC", "DLC", "DLC" },
         ["add"] = new[] { "Add...", "Añadir...", "Ajouter...", "追加...", "Hinzufügen..." },

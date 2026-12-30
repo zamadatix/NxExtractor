@@ -16,6 +16,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<string> _dlc = new();
     private readonly ObservableCollection<string> _conv = new();
     private readonly ObservableCollection<string> _fw = new();
+    private readonly DiscoverySession _discovery;
+    private bool _extracting;
 
     private static readonly string SettingsPath = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.DoNotVerify),
@@ -37,18 +39,33 @@ public partial class MainWindow : Window
         DlcList.SelectionMode = SelectionMode.Multiple;
         ConvList.SelectionMode = SelectionMode.Multiple;
         FwList.SelectionMode = SelectionMode.Multiple;
+        _discovery = new DiscoverySession(_dlc, () => UpdateBox.Text, path => UpdateBox.Text = path, ShowSearching);
 
         EnableFileDrop(ProdBox, path => ProdBox.Text = path);
         EnableFileDrop(TitleBox, path => TitleBox.Text = path);
         EnableFileDrop(BaseBox, path => BaseBox.Text = path);
         EnableFileDrop(UpdateBox, path => UpdateBox.Text = path);
-        EnableFileDrop(DlcList, _dlc);
-        EnableFileDrop(ConvList, _conv);
-        EnableFileDrop(FwList, _fw);
+        EnableFileDrop(DlcList, _discovery.AddManualDlc);
+        EnableFileDrop(ConvList, _conv.Add);
+        EnableFileDrop(FwList, _fw.Add);
 
         LoadSettings();
         ApplyLanguage();
-        Closing += (_, _) => SaveSettings();
+        BaseBox.TextChanged += RefreshDiscovery;
+        ProdBox.TextChanged += RefreshDiscovery;
+        TitleBox.TextChanged += RefreshDiscovery;
+        AutoDetectCheck.IsCheckedChanged += RefreshDiscovery;
+        Closing += (_, _) => { _discovery.Cancel(); SaveSettings(); };
+    }
+
+    private async void RefreshDiscovery(object sender, EventArgs e) =>
+        await _discovery.RefreshAsync(AutoDetectCheck.IsChecked == true, BaseBox.Text, ProdBox.Text, TitleBox.Text);
+
+    private void ShowSearching(bool busy)
+    {
+        ExtractBar.IsIndeterminate = busy && !_extracting;
+        ExtractButton.IsEnabled = !busy && !_extracting;
+        ExtractButton.Content = L.T(busy ? "searching" : "extractBtn");
     }
 
     private void ApplyLanguage()
@@ -61,6 +78,7 @@ public partial class MainWindow : Window
         ConvertTab.Header = L.T("tabConvert");
         FwTab.Header = L.T("tabFirmware");
         GameHeader.Text = L.T("game");
+        AutoDetectCheck.Content = L.T("autoDetect");
         BaseLabel.Text = L.T("baseGame");
         UpdateLabel.Text = L.T("update");
         DlcHeader.Text = L.T("dlc");
@@ -70,7 +88,7 @@ public partial class MainWindow : Window
         OutLabel.Text = L.T("folder");
         NacpCheck.Content = L.T("nacpIcons");
         DlcCheck.Content = "DLC RomFS";
-        ExtractButton.Content = L.T("extractBtn");
+        ShowSearching(_discovery.IsBusy);
         ConvFilesHeader.Text = L.T("filesGroup");
         ConvAdd.Content = L.T("add");
         ConvAddFolder.Content = L.T("addFolder");
@@ -169,13 +187,13 @@ public partial class MainWindow : Window
     private async void OnBrowseConvOut(object sender, RoutedEventArgs e) => await PickFolder(ConvOutBox);
     private async void OnBrowseFwOut(object sender, RoutedEventArgs e) => await PickFolder(FwOutBox);
 
-    private async void OnAddDlc(object sender, RoutedEventArgs e) => await PickFiles(_dlc);
+    private async void OnAddDlc(object sender, RoutedEventArgs e) => await PickFiles(_discovery.AddManualDlc);
     private void OnRemoveDlc(object sender, RoutedEventArgs e) => RemoveSelected(DlcList, _dlc);
-    private async void OnConvAdd(object sender, RoutedEventArgs e) => await PickFiles(_conv);
+    private async void OnConvAdd(object sender, RoutedEventArgs e) => await PickFiles(_conv.Add);
     private async void OnConvAddFolder(object sender, RoutedEventArgs e) => await PickFolderInto(_conv);
     private void OnConvRemove(object sender, RoutedEventArgs e) => RemoveSelected(ConvList, _conv);
     private void OnConvClear(object sender, RoutedEventArgs e) => _conv.Clear();
-    private async void OnFwAdd(object sender, RoutedEventArgs e) => await PickFiles(_fw);
+    private async void OnFwAdd(object sender, RoutedEventArgs e) => await PickFiles(_fw.Add);
     private void OnFwRemove(object sender, RoutedEventArgs e) => RemoveSelected(FwList, _fw);
     private void OnFwClear(object sender, RoutedEventArgs e) => _fw.Clear();
 
@@ -203,6 +221,7 @@ public partial class MainWindow : Window
         if (err != null) { await Alert(err); return; }
 
         SaveSettings();
+        _extracting = true;
         ExtractButton.IsEnabled = false;
         ExtractLog.Text = "";
         ExtractBar.Value = 0;
@@ -223,7 +242,11 @@ public partial class MainWindow : Window
             AppendLog(ExtractLog, "ERROR: " + ex.Message);
             await Alert(ex.Message, L.T("error"));
         }
-        finally { ExtractButton.IsEnabled = true; }
+        finally
+        {
+            _extracting = false;
+            ShowSearching(_discovery.IsBusy);
+        }
     }
 
     private async void OnConvert(object sender, RoutedEventArgs e)
@@ -323,7 +346,7 @@ public partial class MainWindow : Window
         if (path != null) target.Text = path;
     }
 
-    private async Task PickFiles(ObservableCollection<string> items)
+    private async Task PickFiles(Action<string> add)
     {
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
@@ -333,7 +356,7 @@ public partial class MainWindow : Window
         foreach (var f in files)
         {
             var path = f.TryGetLocalPath();
-            if (path != null) items.Add(path);
+            if (path != null) add(path);
         }
     }
 
@@ -389,7 +412,7 @@ public partial class MainWindow : Window
         });
     }
 
-    private static void EnableFileDrop(ListBox box, ObservableCollection<string> items)
+    private static void EnableFileDrop(ListBox box, Action<string> add)
     {
         DragDrop.SetAllowDrop(box, true);
         box.AddHandler(DragDrop.DragOverEvent, (_, e) =>
@@ -402,7 +425,7 @@ public partial class MainWindow : Window
             foreach (var f in e.DataTransfer.TryGetFiles() ?? Array.Empty<IStorageItem>())
             {
                 var path = f.TryGetLocalPath();
-                if (path != null) items.Add(path);
+                if (path != null) add(path);
             }
         });
     }
@@ -503,6 +526,7 @@ public partial class MainWindow : Window
 
     private sealed class Settings
     {
+        public bool AutoDetect { get; set; } = true;
         public string Prod { get; set; } = "";
         public string Title { get; set; } = "";
         public string Out { get; set; } = "";
@@ -527,6 +551,7 @@ public partial class MainWindow : Window
     private void LoadSettings()
     {
         var s = ReadSettings();
+        AutoDetectCheck.IsChecked = s.AutoDetect;
         ProdBox.Text = s.Prod;
         TitleBox.Text = s.Title;
         OutBox.Text = s.Out;
@@ -570,6 +595,7 @@ public partial class MainWindow : Window
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new Settings
             {
+                AutoDetect = AutoDetectCheck.IsChecked == true,
                 Prod = ProdBox.Text ?? "",
                 Title = TitleBox.Text ?? "",
                 Out = OutBox.Text ?? "",

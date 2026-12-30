@@ -51,6 +51,14 @@ A desktop tool for Windows, Linux and macOS to extract and convert Nintendo Swit
 3. **Extract** tab: choose the base game, update and DLC, pick what to extract and click *Extract*.
 4. **Convert** tab: add files, choose *to NSP* or *to NSZ* and click *Convert*.
 
+### Automatic update and DLC detection
+
+With your keys selected, browse, drop or paste a base game path. NX Extractor looks in the same folder for NSP, NSZ, XCI and XCZ files. It matches the application ID in the package metadata and selects the newest update and the latest version of each DLC. Filenames can be arbitrary.
+
+You can edit the results before extracting. Changing the base game clears automatic selections and keeps manual choices. Uncheck **Automatically detect updates and DLC** to disable scanning. The app remembers this preference.
+
+Unreadable files, ambiguous bundles and subfolders are skipped. NUP and NX packages keep their own built-in content handling.
+
 Output layout:
 
 ```
@@ -116,6 +124,7 @@ Built on [LibHac](https://github.com/Thealexbarney/LibHac) and [ZstdSharp](https
 Herramienta para Windows, Linux y macOS que extrae y convierte dumps de juegos de Nintendo Switch, sin línea de comandos ni emulador.
 
 - **Extraer:** ExeFS, RomFS (con el update aplicado), RomFS de DLC y `control.nacp` con iconos, desde NSP, NSZ, XCI o XCZ. También ExeFS y RomFS de paquetes `.nup` de Switch 2 (ya descifrados, sin claves).
+- **Detección automática:** al elegir el juego base, busca en la misma carpeta la última actualización y la versión más reciente de cada DLC según los metadatos. Se puede desactivar y se respetan las selecciones manuales.
 - **Convertir:** XCI/XCZ → NSP, NSZ → NSP, NSP/XCI → NSZ, por lotes. Y carpetas de juegos de Switch 2 extraídos → `.nup`, y carpeta / `.nup` ↔ `.nx` (NXFormat).
 - **Firmware:** parchea juegos (NSP/NSZ/XCI) para que corran en firmware más viejo: re-cifra las claves para una generación anterior, quita el cifrado por titlekey y baja el RequiredSystemVersion. Necesita sigpatches. Solo probado en emulador; si algo falla, repórtalo en Issues.
 - Un solo ejecutable en Windows y Linux y una aplicación en macOS, sin instalar .NET. Interfaz en 5 idiomas.

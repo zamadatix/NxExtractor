@@ -34,6 +34,7 @@
     <!-- La app de macOS (Avalonia) tiene su propio proyecto en macos/. -->
     <Compile Remove="macos\**" />
     <None Remove="macos\**" />
+    <Compile Remove="tests\**" />
   </ItemGroup>
 
 </Project>
