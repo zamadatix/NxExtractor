@@ -28,7 +28,10 @@
         <Grid RowDefinitions="Auto,160,Auto,46,*" Margin="8">
           <Border Classes="group">
             <StackPanel Spacing="6">
-              <TextBlock Name="GameHeader" Classes="caption" />
+              <Grid ColumnDefinitions="Auto,*">
+                <TextBlock Name="GameHeader" FontWeight="SemiBold" VerticalAlignment="Center" />
+                <CheckBox Name="AutoDetectCheck" Grid.Column="1" HorizontalAlignment="Right" />
+              </Grid>
               <Grid ColumnDefinitions="170,*,Auto,Auto">
                 <TextBlock Name="BaseLabel" VerticalAlignment="Center" />
                 <TextBox Name="BaseBox" Grid.Column="1" Margin="6,0" />

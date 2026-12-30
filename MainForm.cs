@@ -7,6 +7,9 @@ public sealed class MainForm : Form
 {
     private readonly TextBox _prod = new(), _title = new(), _base = new(), _update = new(), _out = new();
     private readonly ListBox _dlc = new() { SelectionMode = SelectionMode.MultiExtended, IntegralHeight = false };
+    private readonly CheckBox _autoDetect = new() { AutoSize = true };
+    private readonly DiscoverySession _discovery;
+    private bool _extracting;
     private readonly CheckBox _cExe = new() { Text = "ExeFS", Checked = true, AutoSize = true };
     private readonly CheckBox _cRom = new() { Text = "RomFS", Checked = true, AutoSize = true };
     private readonly CheckBox _cNacp = new() { Checked = true, AutoSize = true };
@@ -62,11 +65,13 @@ public sealed class MainForm : Form
 
         var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, Padding = new Padding(6) };
         extractTab.Controls.Add(root);
+        _discovery = new DiscoverySession(_dlc.Items, () => _update.Text, path => _update.Text = path, ShowSearching);
 
         root.Controls.Add(Group("game", new[]
         {
             Row("baseGame", _base, BrowseFile(_base, "filterRoms"), Clear(_base)),
-            Row("update", _update, BrowseFile(_update, "filterRoms"), Clear(_update))
+            Row("update", _update, BrowseFile(_update, "filterRoms"), Clear(_update)),
+            Loc(_autoDetect, "autoDetect")
         }));
 
         var dlcGroup = Loc(new GroupBox { Dock = DockStyle.Fill, Height = 150, Padding = new Padding(8) }, "dlc");
@@ -76,7 +81,7 @@ public sealed class MainForm : Form
         addDlc.Click += (_, _) =>
         {
             using var d = new OpenFileDialog { Filter = L.T("filterRoms"), Multiselect = true };
-            if (d.ShowDialog(this) == DialogResult.OK) foreach (var f in d.FileNames) _dlc.Items.Add(f);
+            if (d.ShowDialog(this) == DialogResult.OK) foreach (var f in d.FileNames) _discovery.AddManualDlc(f);
         };
         remDlc.Click += (_, _) =>
         {
@@ -86,7 +91,7 @@ public sealed class MainForm : Form
         _dlc.Dock = DockStyle.Fill;
         _dlc.AllowDrop = true;
         _dlc.DragEnter += (_, e) => e.Effect = e.Data!.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
-        _dlc.DragDrop += (_, e) => { foreach (var f in (string[])e.Data!.GetData(DataFormats.FileDrop)!) _dlc.Items.Add(f); };
+        _dlc.DragDrop += (_, e) => { foreach (var f in (string[])e.Data!.GetData(DataFormats.FileDrop)!) _discovery.AddManualDlc(f); };
         dlcGroup.Controls.Add(_dlc);
         dlcGroup.Controls.Add(dlcButtons);
         root.Controls.Add(dlcGroup);
@@ -100,7 +105,6 @@ public sealed class MainForm : Form
             opts
         }));
 
-        Loc(_go, "extractBtn");
         var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Height = 40 };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
@@ -119,7 +123,21 @@ public sealed class MainForm : Form
         _go.Click += async (_, _) => await RunAsync();
         LoadSettings();
         ApplyLanguage();
-        FormClosing += (_, _) => SaveSettings();
+        _base.TextChanged += RefreshDiscovery;
+        _prod.TextChanged += RefreshDiscovery;
+        _title.TextChanged += RefreshDiscovery;
+        _autoDetect.CheckedChanged += RefreshDiscovery;
+        FormClosing += (_, _) => { _discovery.Cancel(); SaveSettings(); };
+    }
+
+    private async void RefreshDiscovery(object sender, EventArgs e) =>
+        await _discovery.RefreshAsync(_autoDetect.Checked, _base.Text, _prod.Text, _title.Text);
+
+    private void ShowSearching(bool busy)
+    {
+        _bar.Style = busy && !_extracting ? ProgressBarStyle.Marquee : ProgressBarStyle.Blocks;
+        _go.Enabled = !busy && !_extracting;
+        _go.Text = L.T(busy ? "searching" : "extractBtn");
     }
 
     // ---------- Idioma ----------
@@ -135,6 +153,7 @@ public sealed class MainForm : Form
         SuspendLayout();
         foreach (var (control, key) in _localized) control.Text = L.T(key);
         foreach (var refresh in _onLanguage) refresh();
+        ShowSearching(_discovery.IsBusy);
         _langBtn.Text = "🌐 " + L.CurrentName;
         ResumeLayout(true);
     }
@@ -518,6 +537,7 @@ public sealed class MainForm : Form
         if (err != null) { MessageBox.Show(this, err, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
 
         SaveSettings();
+        _extracting = true;
         _go.Enabled = false;
         _log.Clear();
         _bar.Value = 0;
@@ -542,7 +562,8 @@ public sealed class MainForm : Form
         }
         finally
         {
-            _go.Enabled = true;
+            _extracting = false;
+            ShowSearching(_discovery.IsBusy);
         }
     }
 
@@ -550,6 +571,7 @@ public sealed class MainForm : Form
 
     private sealed class Settings
     {
+        public bool AutoDetect { get; set; } = true;
         public string Prod { get; set; } = "";
         public string Title { get; set; } = "";
         public string Out { get; set; } = "";
@@ -574,6 +596,7 @@ public sealed class MainForm : Form
     private void LoadSettings()
     {
         var s = ReadSettings();
+        _autoDetect.Checked = s.AutoDetect;
         _prod.Text = s.Prod; _title.Text = s.Title; _out.Text = s.Out; _convOut.Text = s.ConvOut; _fwOut.Text = s.FwOut;
 
         // Si no hay nada guardado, buscar las claves en las rutas habituales.
@@ -602,7 +625,7 @@ public sealed class MainForm : Form
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsPath)!);
             File.WriteAllText(SettingsPath, JsonSerializer.Serialize(new Settings
-            { Prod = _prod.Text, Title = _title.Text, Out = _out.Text, ConvOut = _convOut.Text, FwOut = _fwOut.Text, Lang = L.Current }));
+            { Prod = _prod.Text, Title = _title.Text, Out = _out.Text, ConvOut = _convOut.Text, FwOut = _fwOut.Text, Lang = L.Current, AutoDetect = _autoDetect.Checked }));
         }
         catch { }
     }
