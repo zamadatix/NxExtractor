@@ -105,7 +105,7 @@ internal sealed record ContentDiscovery(string Update, string[] Dlc)
 
 // Estado por ventana, compartido por WinForms y Avalonia. Sólo se modifica en el hilo de la interfaz.
 internal sealed class DiscoverySession(IList dlc, Func<string> getUpdate, Action<string> setUpdate,
-    Action<bool> showBusy)
+    Action<bool> showBusy, Func<ExtractOptions, CancellationToken, ContentDiscovery> find = null)
 {
     private CancellationTokenSource _pending;
     private string _autoUpdate;
@@ -152,7 +152,7 @@ internal sealed class DiscoverySession(IList dlc, Func<string> getUpdate, Action
             do
             {
                 options.DlcFiles = dlc.Cast<string>().ToList();
-                result = await Task.Run(() => ContentDiscovery.Find(options, token), token);
+                result = await Task.Run(() => (find ?? ContentDiscovery.Find)(options, token), token);
                 token.ThrowIfCancellationRequested();
             } while (!options.DlcFiles.SequenceEqual(dlc.Cast<string>()));
 
