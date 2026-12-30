@@ -13,6 +13,8 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
     <AvaloniaVersion>12.2.2</AvaloniaVersion>
+    <NxFormatLibrary>libnxformat.dylib</NxFormatLibrary>
+    <NxFormatLibrary Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or ('$(RuntimeIdentifier)' == '' And $([MSBuild]::IsOSPlatform('Linux')))">libnxformat.so</NxFormatLibrary>
   </PropertyGroup>
 
   <ItemGroup>
@@ -26,7 +28,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\native\libnxformat.dylib" Link="native\libnxformat.dylib" LogicalName="native.libnxformat.dylib" />
+    <EmbeddedResource Include="..\native\$(NxFormatLibrary)" LogicalName="native.$(NxFormatLibrary)" />
+    <EmbeddedResource Include="..\native\nxformat-LICENSE.txt" LogicalName="native.nxformat-LICENSE.txt" />
     <AvaloniaResource Include="Assets\icon.png" />
   </ItemGroup>
 

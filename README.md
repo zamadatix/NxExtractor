@@ -7,7 +7,7 @@
   </picture>
 </p>
 
-A simple Windows tool to extract and convert Nintendo Switch game dumps — no command line, no emulator required.
+A desktop tool for Windows, Linux and macOS to extract and convert Nintendo Switch game dumps.
 
 *Español más abajo.*
 
@@ -40,14 +40,14 @@ A simple Windows tool to extract and convert Nintendo Switch game dumps — no c
 > The firmware patch has only been tested on an emulator (Eglantine, with an older firmware and keys limited to that firmware), not on a real console. If something goes wrong, please report it as a bug in [Issues](../../issues).
 
 **Other**
-- Single self-contained `.exe` (no .NET install needed)
+- Self-contained executable on Windows and Linux, app bundle on macOS (no .NET install needed)
 - Interface in English, Español, Français, 日本語 and Deutsch
 
 ## Usage
 
-1. Download `NxExtractor.exe` from [Releases](../../releases).
+1. On Windows, download `NxExtractor.exe` from [Releases](../../releases). For Linux and macOS see [Building](#building).
 2. Provide your own `prod.keys` (and optionally `title.keys`), dumped from your own console.
-   If you put them next to the exe or in `%USERPROFILE%\.switch`, they are picked up automatically.
+   They are picked up next to the executable or app bundle, or from `~/.switch` (`%USERPROFILE%\.switch` on Windows).
 3. **Extract** tab: choose the base game, update and DLC, pick what to extract and click *Extract*.
 4. **Convert** tab: add files, choose *to NSP* or *to NSZ* and click *Convert*.
 
@@ -72,7 +72,7 @@ Output layout:
 
 ## Building
 
-Requires the .NET 8 SDK.
+The app targets .NET 8. Build Windows with the .NET 8 SDK or later. For the shared Avalonia UI on Linux and macOS, use the .NET 10 SDK for its newer C# compiler.
 
 ### Windows
 
@@ -81,6 +81,17 @@ dotnet publish -c Release -o dist
 ```
 
 The output is a single `NxExtractor.exe` in `dist/`.
+
+### Linux (x86-64)
+
+```sh
+./linux/build.sh
+./dist/linux/NxExtractor
+```
+
+Copy just `NxExtractor` to a desktop Linux system and make it executable with `chmod +x NxExtractor` if needed. It uses native Wayland when available and falls back to X11. The executable bundles .NET and its native app libraries, which unpack under the user's home directory. It uses standard [desktop libraries](https://docs.avaloniaui.net/docs/deployment/linux), including Fontconfig and the graphics libraries for your session. The bundled NXFormat library requires glibc 2.34 or newer.
+
+Output defaults to `~/NxExtractor/`. Opening a completed output folder uses `xdg-open` when installed.
 
 ### macOS
 
@@ -96,17 +107,17 @@ The bundle is ad-hoc signed. If macOS blocks a copy that came from another machi
 
 ## Credits
 
-Built on [LibHac](https://github.com/Thealexbarney/LibHac) and [ZstdSharp](https://github.com/oleg-st/ZstdSharp). The firmware patch follows the algorithm of [NSC_Builder](https://github.com/julesontheroad/NSC_Builder) (MIT). The NUP format follows the reader in [Lichii](https://github.com/zortos293/Lichii/tree/nx2) / [Eglantine](https://github.com/Eglantine-Community/Eglantine). .nx support uses the official [nxformat](https://github.com/fab918/nxformat) library (MIT): `nxformat.dll` on Windows and `libnxformat.dylib` on macOS, bundled inside the app.
+Built on [LibHac](https://github.com/Thealexbarney/LibHac) and [ZstdSharp](https://github.com/oleg-st/ZstdSharp). The firmware patch follows the algorithm of [NSC_Builder](https://github.com/julesontheroad/NSC_Builder) (MIT). The NUP format follows the reader in [Lichii](https://github.com/zortos293/Lichii/tree/nx2) / [Eglantine](https://github.com/Eglantine-Community/Eglantine). .nx support uses the official [nxformat](https://github.com/fab918/nxformat) library (MIT), bundled inside the app. The Linux library comes from [nxformat 1.0.4](https://github.com/fab918/nxformat/releases/tag/V1.0.4) (`lib/libnxformat.so` in the linux-x64 archive).
 
 ---
 
 ## Español
 
-Herramienta para Windows que extrae y convierte dumps de juegos de Nintendo Switch, sin línea de comandos ni emulador.
+Herramienta para Windows, Linux y macOS que extrae y convierte dumps de juegos de Nintendo Switch, sin línea de comandos ni emulador.
 
 - **Extraer:** ExeFS, RomFS (con el update aplicado), RomFS de DLC y `control.nacp` con iconos, desde NSP, NSZ, XCI o XCZ. También ExeFS y RomFS de paquetes `.nup` de Switch 2 (ya descifrados, sin claves).
 - **Convertir:** XCI/XCZ → NSP, NSZ → NSP, NSP/XCI → NSZ, por lotes. Y carpetas de juegos de Switch 2 extraídos → `.nup`, y carpeta / `.nup` ↔ `.nx` (NXFormat).
 - **Firmware:** parchea juegos (NSP/NSZ/XCI) para que corran en firmware más viejo: re-cifra las claves para una generación anterior, quita el cifrado por titlekey y baja el RequiredSystemVersion. Necesita sigpatches. Solo probado en emulador; si algo falla, repórtalo en Issues.
-- Un solo `.exe`, sin instalar nada. Interfaz en 5 idiomas.
+- Un solo ejecutable en Windows y Linux y una aplicación en macOS, sin instalar .NET. Interfaz en 5 idiomas.
 
 Las claves (`prod.keys` y `title.keys`) las pones tú, sacadas de tu propia consola. La herramienta no incluye claves ni juegos.

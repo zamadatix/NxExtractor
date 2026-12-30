@@ -6,7 +6,7 @@ namespace NxExtractor;
 
 /// <summary>
 /// Formato .nx de NXFormat (https://github.com/fab918/nxformat, MIT), usando su librería oficial.
-/// En Windows es nxformat.dll (con vcruntime); en macOS, libnxformat.dylib. Va incrustada y se extrae
+/// En Windows es nxformat.dll (con vcruntime), en macOS libnxformat.dylib y en Linux libnxformat.so. Se extrae
 /// a la carpeta de datos de la app la primera vez.
 /// nxformat_run ejecuta dentro del proceso los mismos comandos que su herramienta "nxconvert".
 /// </summary>
@@ -50,10 +50,11 @@ public static class NxFormat
                 NativeLibrary.TryLoad(Path.Combine(dir, "vcruntime140.dll"), out _);
                 libPath = Path.Combine(dir, "nxformat.dll");
             }
-            else if (OperatingSystem.IsMacOS())
+            else if (OperatingSystem.IsMacOS() || OperatingSystem.IsLinux())
             {
-                ExtractResource("libnxformat.dylib", dir);
-                libPath = Path.Combine(dir, "libnxformat.dylib");
+                string name = OperatingSystem.IsLinux() ? "libnxformat.so" : "libnxformat.dylib";
+                ExtractResource(name, dir);
+                libPath = Path.Combine(dir, name);
             }
             else
             {

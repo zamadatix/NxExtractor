@@ -215,7 +215,7 @@ public partial class MainWindow : Window
                 ex.Run();
             });
             ExtractBar.Value = ExtractBar.Maximum;
-            if (await Ask(L.T("extractDone"))) Reveal(o.OutputDir);
+            if (await Ask(L.T("extractDone"))) await Reveal(o.OutputDir);
         }
         catch (Exception ex)
         {
@@ -259,7 +259,7 @@ public partial class MainWindow : Window
             });
             ConvBar.Value = ConvBar.Maximum;
             AppendLog(ConvLog, L.F("convDoneLog", ok, inputs.Count));
-            if (await Ask(L.F("convDoneMsg", ok, inputs.Count))) Reveal(outDir);
+            if (await Ask(L.F("convDoneMsg", ok, inputs.Count))) await Reveal(outDir);
         }
         catch (Exception ex)
         {
@@ -301,7 +301,7 @@ public partial class MainWindow : Window
             });
             FwBar.Value = FwBar.Maximum;
             AppendLog(FwLog, L.F("fwDoneLog", ok, inputs.Count));
-            if (await Ask(L.F("fwDoneMsg", ok, inputs.Count))) Reveal(outDir);
+            if (await Ask(L.F("fwDoneMsg", ok, inputs.Count))) await Reveal(outDir);
         }
         catch (Exception ex)
         {
@@ -481,14 +481,23 @@ public partial class MainWindow : Window
         return yes;
     }
 
-    private static void Reveal(string dir)
+    private async Task Reveal(string dir)
     {
-        Process.Start(new ProcessStartInfo
+        string path = Path.GetFullPath(dir);
+        try
         {
-            FileName = "open",
-            ArgumentList = { dir },
-            UseShellExecute = false
-        });
+            using var opener = Process.Start(new ProcessStartInfo
+            {
+                FileName = OperatingSystem.IsLinux() ? "xdg-open" : "open",
+                ArgumentList = { path },
+                UseShellExecute = false
+            });
+        }
+        catch (System.ComponentModel.Win32Exception)
+        {
+            // El gestor de archivos es opcional.
+            await Alert(path, L.T("outputFolder"));
+        }
     }
 
     private sealed class Settings
@@ -548,7 +557,7 @@ public partial class MainWindow : Window
     private static string DefaultDir(string name)
     {
         string baseDir = AppContext.BaseDirectory;
-        if (baseDir.Contains(".app/Contents/MacOS", StringComparison.Ordinal))
+        if (OperatingSystem.IsLinux() || baseDir.Contains(".app/Contents/MacOS", StringComparison.Ordinal))
             return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "NxExtractor", name);
         return Path.Combine(baseDir, name);
     }
